@@ -10,6 +10,12 @@ import logging
 from dataclasses import dataclass
 from typing import Generic, AnyStr
 
+try:
+    import mmap
+    MMAP_TYPES = (mmap.mmap,)
+except ImportError:     # Some platforms, such as WASI, have no mmap
+    MMAP_TYPES = ()     # type: ignore[assignment]
+
 logger: logging.Logger = logging.getLogger("lark")
 logger.addHandler(logging.StreamHandler())
 # Set to highest level, since we have some warnings amongst the code
@@ -163,7 +169,7 @@ def get_regexp_width(expr: str) -> Union[Tuple[int, int], List[int]]:
 
 @dataclass(frozen=True)
 class TextSlice(Generic[AnyStr]):
-    """A view of a string or bytes object, between the start and end indices.
+    """A view of a string, bytes or mmap object, between the start and end indices.
 
     Never creates a copy.
 
@@ -171,12 +177,12 @@ class TextSlice(Generic[AnyStr]):
     when the lexer is 'basic' or 'contextual'.
 
     Args:
-        text (str or bytes): The text to slice.
+        text (str, bytes or mmap.mmap): The text to slice.
         start (int): The start index. Negative indices are supported.
         end (int): The end index. Negative indices are supported.
 
     Raises:
-        TypeError: If `text` is not a `str` or `bytes`.
+        TypeError: If `text` is not a `str`, `bytes` or `mmap.mmap`.
         AssertionError: If `start` or `end` are out of bounds.
 
     Examples:
@@ -192,8 +198,8 @@ class TextSlice(Generic[AnyStr]):
     end: int
 
     def __post_init__(self):
-        if not isinstance(self.text, (str, bytes)):
-            raise TypeError("text must be str or bytes")
+        if not isinstance(self.text, (str, bytes) + MMAP_TYPES):
+            raise TypeError("text must be str, bytes or mmap.mmap")
 
         if self.start < 0:
             object.__setattr__(self, 'start', self.start + len(self.text))
@@ -219,10 +225,22 @@ class TextSlice(Generic[AnyStr]):
         return self.end - self.start
 
     def count(self, substr: AnyStr):
-        return self.text.count(substr, self.start, self.end)
+        return count_substr(self.text, substr, self.start, self.end)
 
     def rindex(self, substr: AnyStr):
+        if isinstance(self.text, MMAP_TYPES):
+            pos = self.text.rfind(substr, self.start, self.end)
+            if pos < 0:
+                raise ValueError("subsection not found")
+            return pos
         return self.text.rindex(substr, self.start, self.end)
+
+
+def count_substr(text, substr, start: int, end: int) -> int:
+    "Like ``text.count(substr, start, end)``, but also works on mmap (which has no count), without copying it"
+    if isinstance(text, MMAP_TYPES):
+        return sum(1 for _ in re.compile(re.escape(substr)).finditer(text, start, end))
+    return text.count(substr, start, end)
 
 
 TextOrSlice = Union[AnyStr, 'TextSlice[AnyStr]']

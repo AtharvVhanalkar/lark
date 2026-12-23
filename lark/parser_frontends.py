@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional, Collection, Union, TYPE_CHECKING, Generic, Iterator, Tuple, TypeVar
 
 from .exceptions import ConfigurationError, GrammarError, LexError, UnexpectedInput, assert_config
-from .utils import get_regexp_width, Serialize, TextOrSlice, TextSlice, LarkInput
+from .utils import get_regexp_width, Serialize, TextOrSlice, TextSlice, LarkInput, MMAP_TYPES
 from .lexer import LexerThread, LineCounter, Token, _TextSlice_WithLineCount, BasicLexer, ContextualLexer, Lexer
 from .parsers import earley, xearley, cyk
 from .parsers.lalr_parser import LALR_Parser
@@ -132,7 +132,9 @@ class ParsingFrontend(Serialize):
             return text
         if text is None:
             return cls(self.lexer, None)
-        if isinstance(text, (str, bytes, TextSlice)):
+        # A custom lexer gets the mmap as-is, like any other custom input
+        is_mmap = isinstance(text, MMAP_TYPES) and not isinstance(self.lexer_conf.lexer_type, type)
+        if isinstance(text, (str, bytes, TextSlice)) or is_mmap:
             return cls.from_text(self.lexer, text)
         return cls.from_custom_input(self.lexer, text)
 

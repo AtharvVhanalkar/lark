@@ -1,4 +1,4 @@
-from .utils import logger, NO_VALUE
+from .utils import logger, NO_VALUE, MMAP_TYPES
 from typing import Mapping, Iterable, Callable, Union, TypeVar, Tuple, Any, List, Set, Optional, Collection, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -63,7 +63,7 @@ class UnexpectedInput(LarkError):
         pos = self.pos_in_stream or 0
         start = max(pos - span, 0)
         end = pos + span
-        if not isinstance(text, bytes):
+        if not isinstance(text, (bytes,) + MMAP_TYPES):
             before = text[start:pos].rsplit('\n', 1)[-1]
             after = text[pos:end].split('\n', 1)[0]
             return before + after + '\n' + ' ' * len(before.expandtabs()) + '^\n'
@@ -192,7 +192,7 @@ class UnexpectedCharacters(LexError, UnexpectedInput):
         self.considered_rules = considered_rules
         self.token_history = token_history
 
-        if isinstance(seq, bytes):
+        if isinstance(seq, (bytes,) + MMAP_TYPES):
             self.char = seq[lex_pos:lex_pos + 1].decode("ascii", "backslashreplace")
         else:
             self.char = seq[lex_pos]

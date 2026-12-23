@@ -717,6 +717,7 @@ class Lark(Serialize, Generic[_Return_T]):
 
         Parameters:
             text (LarkInput): Text to be parsed, as `str` or `bytes`.
+                With ``use_bytes=True``, an ``mmap.mmap`` may also be used, when lexer='basic' or 'contextual'.
                 TextSlice may also be used, but only when lexer='basic' or 'contextual'.
                 If Lark was created with a custom lexer, this may be an object of any type.
             start (str, optional): Required if Lark was given multiple possible start symbols (using the start option).
@@ -762,6 +763,7 @@ class Lark(Serialize, Generic[_Return_T]):
 
         Parameters:
             text (TextOrSlice): Text to be scanned, as ``str``, ``bytes``, or a ``TextSlice`` instance.
+                With ``use_bytes=True``, an ``mmap.mmap`` may also be used.
             start (str, optional): Start symbol. Required if Lark was initialized with multiple start symbols.
 
         Yields:

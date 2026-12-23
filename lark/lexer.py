@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from .common import LexerConf
     from .parsers.lalr_parser_state import ParserState
 
-from .utils import classify, get_regexp_width, Serialize, logger, TextSlice, TextOrSlice
+from .utils import classify, get_regexp_width, Serialize, logger, TextSlice, TextOrSlice, count_substr
 from .exceptions import UnexpectedCharacters, ConfigurationError, LexError, UnexpectedToken
 from .grammar import TOKEN_DEFAULT_PRIORITY
 
@@ -301,7 +301,7 @@ class LineCounter:
         """Build a counter positioned at ``text_slice.start``. Resumes from a snapshot when the
         slice carries one (``_TextSlice_WithLineCount``); otherwise counts the prefix once.
         """
-        self = cls(b'\n' if isinstance(text_slice.text, bytes) else '\n')
+        self = cls('\n' if isinstance(text_slice.text, str) else b'\n')
         if isinstance(text_slice, _TextSlice_WithLineCount):
             self.char_pos = text_slice.start
             self.line = text_slice.line
@@ -334,10 +334,10 @@ class LineCounter:
     def advance_to(self, text: AnyStr, pos: int):
         """Advance the counter to absolute offset ``pos`` within ``text``, counting the newlines
         """
-        newlines = text.count(self.newline_char, self.char_pos, pos)
+        newlines = count_substr(text, self.newline_char, self.char_pos, pos)
         if newlines:
             self.line += newlines
-            self.line_start_pos = text.rindex(self.newline_char, self.char_pos, pos) + 1
+            self.line_start_pos = text.rfind(self.newline_char, self.char_pos, pos) + 1
         self.char_pos = pos
         self.column = self.char_pos - self.line_start_pos + 1
 
