@@ -298,9 +298,36 @@ When importing rules, all their dependencies will be imported into a namespace, 
 %import <module> (<TERM1>, <TERM2>, <rule1>, <rule2>)
 ```
 
-If the module path is absolute, Lark will attempt to load it from the built-in directory (which currently contains `common.lark`, `lark.lark`, `python.lark`, and `unicode.lark`).
+The module path `a.b` refers to the file `a/b.lark`. Grammars must have the `.lark` extension.
 
-If the module path is relative, such as `.path.to.file`, Lark will attempt to load it from the current working directory. Grammars must have the `.lark` extension.
+If the module path is absolute, such as `path.to.file`, Lark searches:
+
+1. The entries of the `import_paths` option, in the order given.
+2. The built-in directory (which currently contains `common.lark`, `lark.lark`, `python.lark`, and `unicode.lark`).
+
+The first match wins, so a `common.lark` in `import_paths` replaces the built-in one.
+
+If the module path is relative, such as `.path.to.file`, Lark searches:
+
+1. The entries of the `import_paths` option, in the order given.
+2. The directory of the grammar that contains the `%import`.
+
+For a grammar loaded from a file (e.g. with `Lark.open`), that is the directory of the file. For a grammar given as a string, it is the directory of the program's main script, or the current working directory if there is none (e.g. in the interactive interpreter). The `source_path` option overrides the location of the grammar.
+
+Each entry of `import_paths` is either a directory or a loader function. To import grammars that are shipped inside a Python package, even a zipped one, use `FromPackageLoader`. For example, to import from `mypackage/grammars/numbers.lark`:
+
+```python
+from lark import Lark
+from lark.load_grammar import FromPackageLoader
+
+loader = FromPackageLoader('mypackage', ['grammars'])
+parser = Lark("""
+    %import numbers.HEX
+    start: HEX
+""", import_paths=[loader])
+```
+
+The second argument lists the directories inside the package to search for absolute imports. Relative imports in a grammar loaded from the package are looked up next to that grammar, but `FromPackageLoader` doesn't resolve relative imports from other grammars.
 
 The rule or terminal can be imported under another name (an alias) with the `->` syntax.
 
