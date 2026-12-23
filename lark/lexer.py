@@ -391,6 +391,10 @@ def _create_unless(terminals, g_regex_flags, re_, use_bytes):
     return new_terminals, callback
 
 
+# Backreferences and conditionals that refer to a group by number, e.g. \1 or (?(1)a)
+# May also match other escapes (e.g. [\1]), which only means an extra compile
+_numbered_group_ref = re.compile(r'\\[1-9]|\\g<[0-9]|\(\?\([0-9]')
+
 class Scanner:
     def __init__(self, terminals, g_regex_flags, re_, use_bytes):
         self.terminals = terminals
@@ -408,36 +412,49 @@ class Scanner:
         # This function recursively tries less and less groups until it's successful.
         mres = []
         while terminals:
-            pattern = u'|'.join(u'(?P<%s>%s)' % (t.name, t.pattern.to_regexp()) for t in terminals[:max_size])
+            # Joining patterns renumbers their groups, so a pattern that refers to a group
+            # by number is compiled as is, on its own. The order of the terminals is kept.
+            size = 0
+            for t in terminals[:max_size]:
+                if _numbered_group_ref.search(t.pattern.to_regexp()):
+                    break
+                size += 1
+            if size:
+                name = None     # Given by the match, as lastgroup
+                pattern = u'|'.join(u'(?P<%s>%s)' % (t.name, t.pattern.to_regexp()) for t in terminals[:size])
+            else:
+                size = 1
+                name = terminals[0].name
+                pattern = terminals[0].pattern.to_regexp()
             if self.use_bytes:
                 pattern = pattern.encode('latin-1')
             try:
                 mre = self.re_.compile(pattern, self.g_regex_flags)
             except AssertionError:  # Yes, this is what Python provides us.. :/
-                return self._build_mres(terminals, max_size // 2)
+                return mres + self._build_mres(terminals, max_size // 2)
 
-            mres.append(mre)
-            terminals = terminals[max_size:]
+            mres.append((mre, name))
+            terminals = terminals[size:]
         return mres
 
     def match(self, text: TextSlice, pos):
-        for mre in self._mres:
+        for mre, name in self._mres:
             m = mre.match(text.text, pos, text.end)
             if m:
-                return m.group(0), m.lastgroup
+                return m.group(0), name or m.lastgroup
 
 
     def fullmatch(self, text: str) -> Optional[str]:
-        for mre in self._mres:
+        for mre, name in self._mres:
             m = mre.fullmatch(text)
             if m:
-                return m.lastgroup
+                return name or m.lastgroup
         return None
 
     def search(self, text: TextSlice, pos: int) -> Optional[int]:
         "Find the position of the earliest match, starting at pos"
         best = None
-        for mre in self._mres:
+        for mre, _name in self._mres:
             m = mre.search(text.text, pos, text.end)
             if m and (best is None or m.start() < best.start()):
                 best = m
