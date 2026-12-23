@@ -112,7 +112,7 @@ If `interegular` isn't installed, an exception is thrown.
 
 When using strict-mode, users will be expected to resolve their collisions manually:
 
-- To resolve Shift/Reduce collisions, adjust the priority weights of the rules involved, until there are no more collisions.
+- To resolve Shift/Reduce collisions, rewrite the rules involved, until there are no more collisions. Rule priority doesn't help here: it is only used for Reduce/Reduce collisions.
 
 - To resolve regex collisions, change the involved regexes so that they can no longer both match the same input (Lark provides an example).
 

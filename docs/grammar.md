@@ -257,7 +257,7 @@ four_words: word ~ 4
 Like terminals, rules can be assigned a priority. Rule priorities are signed
 integers with a default value of 0.
 
-When using LALR, the highest priority rules are used to resolve collision errors.
+When using LALR, rule priorities are only used to resolve Reduce/Reduce collisions, in favor of the highest priority rule. They do not affect Shift/Reduce conflicts, which are always resolved as Shift.
 
 When using Earley, rule priorities are used to resolve ambiguity.
 
