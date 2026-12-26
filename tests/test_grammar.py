@@ -289,6 +289,15 @@ class TestGrammar(TestCase):
         self.assertRaises(UnexpectedInput, l.parse, u'A' * 8190)
         self.assertRaises(UnexpectedInput, l.parse, u'A' * 8192)
 
+    def test_ranged_repeat_nested(self):
+        # Used to take practically forever to compile (issue #190)
+        l = Lark(u"""!start: ("A"~1..10)~1..10""", parser='lalr')
+        self.assertEqual(len(l.rules), 100)
+        for i in (1, 10, 55, 100):
+            self.assertEqual(l.parse(u'A' * i), Tree('start', ['A']*i))
+        self.assertRaises(UnexpectedInput, l.parse, u'')
+        self.assertRaises(UnexpectedInput, l.parse, u'A' * 101)
+
     def test_large_terminal(self):
         g = "start: NUMBERS\n"
         g += "NUMBERS: " + '|'.join('"%s"' % i for i in range(0, 1000))

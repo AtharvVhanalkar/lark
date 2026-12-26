@@ -399,14 +399,26 @@ class SimplifyRule_Visitor(Visitor):
 
         self._flatten(tree)
 
-        for i, child in enumerate(tree.children):
+        if not any(isinstance(c, Tree) and c.data == 'expansions' for c in tree.children):
+            return
+
+        # Build the product one alternation at a time, removing duplicates after each one,
+        # so that nested repetitions don't blow up exponentially (issue #190)
+        sequences: List[Tuple] = [()]
+        fixed: List = []    # Children since the last alternation
+        for child in tree.children:
             if isinstance(child, Tree) and child.data == 'expansions':
-                tree.data = 'expansions'
-                tree.children = [self.visit(ST('expansion', [option if i == j else other
-                                                             for j, other in enumerate(tree.children)]))
-                                 for option in dedup_list(child.children)]
-                self._flatten(tree)
-                break
+                parts = [tuple(o.children) if isinstance(o, Tree) and o.data == 'expansion' else (o,)
+                         for o in child.children]
+                prefix = tuple(fixed)
+                sequences = dedup_list(s + prefix + p for s in sequences for p in parts)
+                fixed = []
+            else:
+                fixed.append(child)
+        suffix = tuple(fixed)
+
+        tree.data = 'expansions'
+        tree.children = [ST('expansion', list(s + suffix)) for s in sequences]
 
     def alias(self, tree):
         rule, alias_name = tree.children
